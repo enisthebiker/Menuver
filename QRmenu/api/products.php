@@ -8,7 +8,39 @@ require_once __DIR__ . "/config.php";
 $baglanti = $db;
 
 $method = $_SERVER["REQUEST_METHOD"];
+function saveProductAllergens($baglanti, $productId, $businessId, $allergenIds) {
+    foreach ($allergenIds as $allergenId) {
+        $allergenId = (int)$allergenId;
 
+        if ($allergenId <= 0) {
+            throw new Exception("Geçersiz alerjen seçimi.");
+        }
+
+        $check = $baglanti->prepare(
+            "SELECT id FROM allergens WHERE id = ? AND business_id = ?"
+        );
+
+        $check->bind_param("ii", $allergenId, $businessId);
+        $check->execute();
+        $check->store_result();
+
+        $exists = $check->num_rows > 0;
+        $check->close();
+
+        if (!$exists) {
+            throw new Exception("Seçilen alerjen bu işletmeye ait değil.");
+        }
+
+        $insert = $baglanti->prepare(
+            "INSERT INTO product_allergens (product_id, allergen_id)
+             VALUES (?, ?)"
+        );
+
+        $insert->bind_param("ii", $productId, $allergenId);
+        $insert->execute();
+        $insert->close();
+    }
+}
 
 // Ürünleri listele
 if ($method === "GET") {
@@ -53,10 +85,11 @@ if (ctype_digit($businessParam)) {
     $businessId = (int)$business["id"];
 
     $stmt = $baglanti->prepare(
-        "SELECT id, name, category, price, description, image, active
-         FROM products
-         WHERE business_id = ?
-         ORDER BY id DESC"
+        "SELECT id, name, category, price, description, image,
+ingredients, calories, alcohol_contains, pork_contains, active
+ FROM products
+ WHERE business_id = ?
+ ORDER BY id DESC"
     );
 
     $stmt->bind_param("i", $businessId);
@@ -66,11 +99,41 @@ if (ctype_digit($businessParam)) {
     $urunler = [];
 
     while ($satir = $sonuc->fetch_assoc()) {
-        $satir["id"] = (int)$satir["id"];
-        $satir["price"] = (float)$satir["price"];
-        $satir["active"] = (bool)$satir["active"];
-        $urunler[] = $satir;
-    }
+    $satir["id"] = (int)$satir["id"];
+    $satir["price"] = (float)$satir["price"];
+    $satir["calories"] = $satir["calories"] !== null
+        ? (int)$satir["calories"]
+        : null;
+        $satir["alcohol_contains"] = $satir["alcohol_contains"] !== null
+    ? (int)$satir["alcohol_contains"]
+    : null;
+
+$satir["pork_contains"] = $satir["pork_contains"] !== null
+    ? (int)$satir["pork_contains"]
+    : null;
+    $satir["active"] = (bool)$satir["active"];
+    $satir["allergenIds"] = [];
+    $satir["allergens"] = [];
+$allergenStmt = $baglanti->prepare(
+    "SELECT pa.allergen_id, a.name
+     FROM product_allergens pa
+     INNER JOIN allergens a ON a.id = pa.allergen_id
+     WHERE pa.product_id = ? AND a.business_id = ?"
+);
+
+$allergenStmt->bind_param("ii", $satir["id"], $businessId);
+$allergenStmt->execute();
+
+$allergenResult = $allergenStmt->get_result();
+
+while ($allergen = $allergenResult->fetch_assoc()) {
+    $satir["allergenIds"][] = (int)$allergen["allergen_id"];
+    $satir["allergens"][] = $allergen["name"];
+}
+
+$allergenStmt->close();
+    $urunler[] = $satir;
+}
 
     echo json_encode([
         "success" => true,
@@ -83,7 +146,8 @@ if (ctype_digit($businessParam)) {
 
 // Yeni ürün ekle
 if ($method === "POST") {
-$businessId = getBusinessId();
+
+    $businessId = getBusinessId();
     $veri = json_decode(file_get_contents("php://input"), true);
 
     if (!is_array($veri)) {
@@ -100,7 +164,32 @@ $businessId = getBusinessId();
     $fiyat = (float)($veri["price"] ?? 0);
     $aciklama = trim($veri["description"] ?? "");
     $resim = $veri["image"] ?? "";
+    $ingredients = trim($veri["ingredients"] ?? "");
+
+    $calories = ($veri["calories"] ?? "") === ""
+        ? null
+        : max(0, (int)$veri["calories"]);
+
     $aktif = !empty($veri["active"]) ? 1 : 0;
+$alcoholContains = isset($veri["alcohol_contains"])
+    ? (int)$veri["alcohol_contains"]
+    : null;
+
+$porkContains = isset($veri["pork_contains"])
+    ? (int)$veri["pork_contains"]
+    : null;
+    $allergenIds = $veri["allergenIds"] ?? [];
+
+    if (!is_array($allergenIds)) {
+        http_response_code(400);
+        echo json_encode([
+            "success" => false,
+            "message" => "Geçersiz alerjen listesi."
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    $allergenIds = array_unique(array_map("intval", $allergenIds));
 
     if ($ad === "" || $kategori === "") {
         http_response_code(400);
@@ -111,62 +200,113 @@ $businessId = getBusinessId();
         exit;
     }
 
-    $sql = "INSERT INTO products
-        (business_id, name, category, price, description, image, active)
-        VALUES (?, ?, ?, ?, ?, ?, ?)";
+    try {
+        $baglanti->begin_transaction();
 
-    
+        $sql = "INSERT INTO products
+    (business_id, name, category, price, description,
+     image, ingredients, calories, alcohol_contains, pork_contains, active)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
-    $stmt = $baglanti->prepare($sql);
-$stmt->bind_param(
-    "issdssi",
-    $businessId,
-    $ad,
-    $kategori,
-    $fiyat,
-    $aciklama,
-    $resim,
-    $aktif
-);
+        $stmt = $baglanti->prepare($sql);
 
-    if ($stmt->execute()) {
+        $stmt->bind_param(
+            "issdsssiiii",
+            $businessId,
+            $ad,
+            $kategori,
+            $fiyat,
+            $aciklama,
+            $resim,
+            $ingredients,
+$calories,
+$alcoholContains,
+$porkContains,
+$aktif
+        );
+
+        $stmt->execute();
+        $productId = $stmt->insert_id;
+        $stmt->close();
+
+        saveProductAllergens(
+            $baglanti,
+            $productId,
+            $businessId,
+            $allergenIds
+        );
+
+        $baglanti->commit();
+
         echo json_encode([
             "success" => true,
             "message" => "Ürün eklendi.",
-            "id" => $stmt->insert_id
+            "id" => $productId
         ], JSON_UNESCAPED_UNICODE);
-    } else {
+
+    } catch (Throwable $error) {
+
+        $baglanti->rollback();
         http_response_code(500);
+
         echo json_encode([
             "success" => false,
-            "message" => "Ürün eklenemedi."
+            "message" => $error->getMessage()
         ], JSON_UNESCAPED_UNICODE);
     }
 
-    $stmt->close();
     $baglanti->close();
     exit;
 }
 
+
 // Mevcut ürünü güncelle
 if ($method === "PUT") {
-$businessId = getBusinessId();
+
+    $businessId = getBusinessId();
     $veri = json_decode(file_get_contents("php://input"), true);
-if (!is_array($veri)) {
-    http_response_code(400);
-    echo json_encode([
-        "success" => false,
-        "message" => "Geçersiz veri."
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
-}
+
+    if (!is_array($veri)) {
+        http_response_code(400);
+        echo json_encode([
+            "success" => false,
+            "message" => "Geçersiz veri."
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     $id = (int)($veri["id"] ?? 0);
     $ad = trim($veri["name"] ?? "");
     $kategori = trim($veri["category"] ?? "");
     $fiyat = (float)($veri["price"] ?? 0);
     $aciklama = trim($veri["description"] ?? "");
     $resim = $veri["image"] ?? "";
+    $ingredients = trim($veri["ingredients"] ?? "");
+
+    $calories = ($veri["calories"] ?? "") === ""
+        ? null
+        : max(0, (int)$veri["calories"]);
+
     $aktif = !empty($veri["active"]) ? 1 : 0;
+    $alcoholContains = isset($veri["alcohol_contains"])
+    ? (int)$veri["alcohol_contains"]
+    : null;
+
+$porkContains = isset($veri["pork_contains"])
+    ? (int)$veri["pork_contains"]
+    : null;
+    $allergenIds = $veri["allergenIds"] ?? [];
+
+    if (!is_array($allergenIds)) {
+        http_response_code(400);
+        echo json_encode([
+            "success" => false,
+            "message" => "Geçersiz alerjen listesi."
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    $allergenIds = array_unique(array_map("intval", $allergenIds));
 
     if ($id <= 0 || $ad === "" || $kategori === "") {
         http_response_code(400);
@@ -177,41 +317,87 @@ if (!is_array($veri)) {
         exit;
     }
 
-    $sql = "UPDATE products
-        SET name=?, category=?, price=?, description=?, image=?, active=?
-        WHERE id=? AND business_id=?";
+    try {
+        $baglanti->begin_transaction();
 
-    $stmt = $baglanti->prepare($sql);
-    $stmt->bind_param(
-    "ssdssiii",
-    $ad,
-    $kategori,
-    $fiyat,
-    $aciklama,
-    $resim,
-    $aktif,
-    $id,
-    $businessId
-);
+        // Ürünün bu işletmeye ait olduğunu kontrol et
+        $check = $baglanti->prepare(
+            "SELECT id FROM products WHERE id = ? AND business_id = ?"
+        );
+        $check->bind_param("ii", $id, $businessId);
+        $check->execute();
+        $check->store_result();
 
-    if ($stmt->execute()) {
+        if ($check->num_rows === 0) {
+            throw new Exception("Ürün bulunamadı.");
+        }
+
+        $check->close();
+
+        // Ürün bilgilerini güncelle
+        $sql = "UPDATE products
+    SET name=?, category=?, price=?, description=?,
+        image=?, ingredients=?, calories=?,
+        alcohol_contains=?, pork_contains=?, active=?
+    WHERE id=? AND business_id=?";
+        $stmt = $baglanti->prepare($sql);
+
+        $stmt->bind_param(
+            "ssdsssiiiiii",
+            $ad,
+$kategori,
+$fiyat,
+$aciklama,
+$resim,
+$ingredients,
+$calories,
+$alcoholContains,
+$porkContains,
+$aktif,
+$id,
+$businessId
+        );
+
+        $stmt->execute();
+        $stmt->close();
+
+        // Eski alerjen ilişkilerini temizle
+        $delete = $baglanti->prepare(
+            "DELETE FROM product_allergens WHERE product_id = ?"
+        );
+        $delete->bind_param("i", $id);
+        $delete->execute();
+        $delete->close();
+
+        // Yeni alerjenleri kaydet
+        saveProductAllergens(
+            $baglanti,
+            $id,
+            $businessId,
+            $allergenIds
+        );
+
+        $baglanti->commit();
+
         echo json_encode([
             "success" => true,
             "message" => "Ürün güncellendi."
         ], JSON_UNESCAPED_UNICODE);
-    } else {
+
+    } catch (Throwable $error) {
+
+        $baglanti->rollback();
         http_response_code(500);
+
         echo json_encode([
             "success" => false,
-            "message" => "Ürün güncellenemedi."
+            "message" => $error->getMessage()
         ], JSON_UNESCAPED_UNICODE);
     }
 
-    $stmt->close();
     $baglanti->close();
     exit;
 }
-
 
 // Ürün sil
 if ($method === "DELETE") {
