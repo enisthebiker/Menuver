@@ -225,12 +225,79 @@ function createProductCard(product, list) {
     price.textContent =
         Number(product.price).toLocaleString("tr-TR") + " TL";
 
-    info.append(name, description, price);
-    card.appendChild(info);
+    info.append(name, description);
+// Kalori
+if (product.calories !== null && product.calories !== undefined) {
+    const calories = document.createElement("p");
+    calories.className = "product-calories";
+    calories.textContent = product.calories + " kcal";
+    info.appendChild(calories);
+}
+// İçindekiler
+if (product.ingredients) {
+    const ingredients = document.createElement("p");
+    ingredients.className = "product-ingredients";
 
-    list.appendChild(card);
+    const label = document.createElement("strong");
+    label.textContent = "İçindekiler: ";
+
+    ingredients.append(label, product.ingredients);
+    info.appendChild(ingredients);
 }
 
+
+
+// Alerjenler
+if (product.allergens && product.allergens.length > 0) {
+    const allergens = document.createElement("p");
+    allergens.className = "product-allergens";
+
+    const label = document.createElement("strong");
+    label.textContent = "Alerjenler: ";
+
+    allergens.append(label, product.allergens.join(", "));
+    info.appendChild(allergens);
+}
+// Alkol ve domuz kaynaklı bileşen bilgileri
+const status = document.createElement("p");
+status.className = "product-status";
+
+if (product.alcohol_contains !== null &&
+    product.alcohol_contains !== undefined) {
+
+    const label = document.createElement("strong");
+    label.textContent = "Alkol: ";
+
+    status.append(
+        label,
+        Number(product.alcohol_contains) === 1 ? "İçerir" : "İçermez"
+    );
+}
+
+if (product.pork_contains !== null &&
+    product.pork_contains !== undefined) {
+
+    if (status.childNodes.length > 0) {
+        status.append(" • ");
+    }
+
+    const label = document.createElement("strong");
+    label.textContent = "Domuz türevi: ";
+
+    status.append(
+        label,
+        Number(product.pork_contains) === 1 ? "İçerir" : "İçermez"
+    );
+}
+
+if (status.childNodes.length > 0) {
+    info.appendChild(status);
+}
+    info.appendChild(price);
+card.appendChild(info);
+list.appendChild(card);
+
+}
         // Kategori filtresi
 
         function showCategory(category, button) {
