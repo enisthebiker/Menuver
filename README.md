@@ -28,6 +28,7 @@ Müşteriler menülere QR kod veya doğrudan bağlantı üzerinden ulaşabilir. 
 - Geliştirici yönetim paneli
 - İşletme seçerek yönetim işlemlerini gerçekleştirme
 - Şifre değiştirme ve hesap silme
+- Ürün içeriği, kalori miktarı, alerjenler gibi bilgileri ekleyip düzenleyebilme
 
 ## Kullanılan Teknolojiler
 
