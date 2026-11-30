@@ -49,8 +49,19 @@ Projeyi kendi bilgisayarınızda çalıştırmak için:
 5. `api/config.php` dosyasındaki veritabanı bağlantı ayarlarını kendi ortamınıza göre kontrol edin.
 6. Tarayıcıdan aşağıdaki adresi açın:
 
-   `http://localhost/QRMenu/`
+   `http://localhost/QRMenu/` `C:\xampp\htdocs\`
 
+### Canlı Sunucu (cPanel / Hosting) Kurulumu
+
+Sistemi kendi web sitenizde veya hosting hesabınızda yayınlamak için şu adımları izleyin:
+Kurulumdan önce api/config.php ayarları ve SQL dosyası içe aktarılacak
+1. **Dosyaları Yükleyin:** Depodaki `QRmenu` klasörünün içindeki tüm dosyaları cPanel **Dosya Yöneticisi (File Manager)** üzerinden `public_html` dizinine (veya oluşturacağınız `public_html/menu` gibi bir alt klasöre) yükleyin.
+2. **Veritabanı Oluşturun:** cPanel üzerinden **MySQL Veritabanları (MySQL Databases)** bölümüne girerek yeni bir veritabanı ve veritabanı kullanıcısı oluşturun; kullanıcıya tüm yetkileri (All Privileges) verin.
+3. **Tabloları İçe Aktarın:** cPanel ana ekranından **phpMyAdmin**'i açın, sol menüden oluşturduğunuz veritabanını seçin ve üstteki **İçe Aktar (Import)** sekmesinden proje içerisindeki `database` klasöründe yer alan `.sql` dosyasını yükleyin.
+4. **Bağlantı Ayarlarını Yapın:** Dosya Yöneticisi üzerinden `api/config.php` dosyasını düzenleyerek oluşturduğunuz veritabanı adı, kullanıcı adı ve şifre bilgilerini girin.
+5. **Yayına Alın:** Tarayıcınızdan `https://siteniz.com` (veya alt klasöre kurduysanız `https://siteniz.com`) adresine giderek sistemi kullanmaya başlayın.
+
+---
 ## Proje Hakkında
 
 Menuver, bağımsız olarak geliştirilmiş bir dijital menü projesidir.
