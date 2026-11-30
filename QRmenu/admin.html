@@ -84,7 +84,20 @@
 
         <div id="categoryList"></div>
     </section>
+<section class="panel">
+    <h3>Alerjen Yönetimi</h3>
 
+    <label>Yeni alerjen</label>
+    <div style="display:flex; gap:8px;">
+        <input type="text" id="newAllergen"
+               placeholder="Alerjen adı">
+        <button class="primary" onclick="addAllergen()">
+            Ekle
+        </button>
+    </div>
+
+    <div id="allergenList"></div>
+</section>
     <section class="panel">
         <h3 id="formTitle">Yeni Ürün Ekle</h3>
 
@@ -104,6 +117,65 @@
         <label>Açıklama</label>
         <textarea id="productDescription"
                   placeholder="Ürün açıklaması"></textarea>
+         
+<label>İçindekiler</label>
+<textarea id="productIngredients"
+          placeholder="Örn: Un, süt, yumurta, şeker..."></textarea>
+
+<label>Kalori (kcal)</label>
+<input type="number" id="productCalories"
+       placeholder="Örn: 450" min="0" step="1">
+<div class="ingredient-status">
+    <div class="status-row">
+    <div style="display:flex; justify-content:space-between; align-items:center; width:100%;">
+        <label>Alkol durumu</label>
+        <button type="button" class="secondary" onclick="clearAlcoholSelection()">
+            Seçimi Kaldır
+        </button>
+    </div>
+    <div class="status-options">
+            <label>
+                <input type="radio" name="alcoholContains" value="1" required>
+                İçerir
+            </label>
+            <label>
+                <input type="radio" name="alcoholContains" value="0" required>
+                İçermez
+            </label>
+        </div>
+    </div>
+
+    <div class="status-row">
+    <div style="display:flex; justify-content:space-between; align-items:center; width:100%;">
+        <label>Domuz kaynaklı bileşen</label>
+        <button type="button" class="secondary" onclick="clearPorkSelection()">
+            Seçimi Kaldır
+        </button>
+    </div>
+    <div class="status-options">
+            <label>
+                <input type="radio" name="porkContains" value="1" required>
+                İçerir
+            </label>
+            <label>
+                <input type="radio" name="porkContains" value="0" required>
+                İçermez
+            </label>
+        </div>
+    </div>
+</div>
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+    <label style="margin:0;">Alerjenler</label>
+    <button type="button" class="secondary" onclick="clearAllergenSelection()">
+        Seçimi Kaldır
+    </button>
+</div>
+
+<select id="productAllergens" multiple style="min-height:120px;">
+</select>
+<small style="color:#888;">
+    Birden fazla alerjen seçmek için Ctrl tuşunu basılı tutarak seçim yapabilirsin.
+</small>
 
         <label>Fotoğraf adresi</label>
         <input type="text" id="productImage"
