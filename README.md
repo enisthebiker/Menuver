@@ -54,6 +54,7 @@ Projeyi kendi bilgisayarınızda çalıştırmak için:
 ### Canlı Sunucu (cPanel / Hosting) Kurulumu
 
 Sistemi kendi web sitenizde veya hosting hesabınızda yayınlamak için şu adımları izleyin:
+
 Kurulumdan önce api/config.php ayarları ve SQL dosyası içe aktarılacak
 1. **Dosyaları Yükleyin:** Depodaki `QRmenu` klasörünün içindeki tüm dosyaları cPanel **Dosya Yöneticisi (File Manager)** üzerinden `public_html` dizinine (veya oluşturacağınız `public_html/menu` gibi bir alt klasöre) yükleyin.
 2. **Veritabanı Oluşturun:** cPanel üzerinden **MySQL Veritabanları (MySQL Databases)** bölümüne girerek yeni bir veritabanı ve veritabanı kullanıcısı oluşturun; kullanıcıya tüm yetkileri (All Privileges) verin.
