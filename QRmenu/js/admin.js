@@ -78,6 +78,7 @@ async function loadBusinessSession() {
     ) || defaultProducts;
     let selectedProductImage = "";
     let selectedRestaurantLogo = "";
+    let allergens = [];
     document.getElementById("productImageFile").addEventListener("change", function() {
     const file = this.files[0];
 
@@ -320,7 +321,151 @@ async function deleteCategory(index) {
         alert("Kategori silinemedi: " + error.message);
     }
 }
+function renderAllergens() {
+    const list = document.getElementById("allergenList");
+    list.innerHTML = "";
 
+    allergens.forEach(allergen => {
+        const row = document.createElement("div");
+        row.style.cssText =
+            "display:flex;justify-content:space-between;" +
+            "align-items:center;padding:10px 0;border-bottom:1px solid #eee;";
+
+        const name = document.createElement("span");
+        name.textContent = allergen.name;
+
+        const actions = document.createElement("div");
+
+        const edit = document.createElement("button");
+        edit.className = "secondary";
+        edit.textContent = "Düzenle";
+        edit.onclick = () => editAllergen(allergen);
+
+        const remove = document.createElement("button");
+        remove.className = "danger";
+        remove.textContent = "Sil";
+        remove.onclick = () => deleteAllergen(allergen.id);
+
+        actions.append(edit, remove);
+        row.append(name, actions);
+        list.appendChild(row);
+    });
+}
+
+async function loadAllergens() {
+    try {
+        const response = await fetch(
+            "api/allergens.php?isletme=" + encodeURIComponent(businessSlug)
+        );
+
+        const result = await response.json();
+
+        if (!result.success) {
+            throw new Error(result.message || "Alerjenler yüklenemedi.");
+        }
+
+        allergens = result.allergens;
+        renderAllergens();
+      const productSelect = document.getElementById("productAllergens");
+
+productSelect.innerHTML = "";
+
+allergens.forEach(allergen => {
+    const option = document.createElement("option");
+    option.value = allergen.id;
+    option.textContent = allergen.name;
+    productSelect.appendChild(option);
+});
+    } catch (error) {
+        console.error(error);
+        alert("Alerjenler yüklenemedi: " + error.message);
+    }
+}
+
+async function addAllergen() {
+    const input = document.getElementById("newAllergen");
+    const name = input.value.trim();
+
+    if (!name) return;
+
+    try {
+        const response = await fetch("api/allergens.php", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ name })
+        });
+
+        const result = await response.json();
+
+        if (!result.success) {
+            throw new Error(result.message || "Alerjen eklenemedi.");
+        }
+
+        input.value = "";
+        await loadAllergens();
+
+    } catch (error) {
+        alert("Alerjen eklenemedi: " + error.message);
+    }
+}
+
+async function editAllergen(allergen) {
+    const name = prompt("Alerjen adını düzenle:", allergen.name);
+
+    if (name === null || !name.trim()) return;
+
+    try {
+        const response = await fetch("api/allergens.php", {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                id: allergen.id,
+                name: name.trim()
+            })
+        });
+
+        const result = await response.json();
+
+        if (!result.success) {
+            throw new Error(result.message || "Alerjen güncellenemedi.");
+        }
+
+        await loadAllergens();
+
+    } catch (error) {
+        alert("Alerjen güncellenemedi: " + error.message);
+    }
+}
+
+async function deleteAllergen(id) {
+    const allergen = allergens.find(item => item.id == id);
+
+    if (!allergen) return;
+
+    if (!confirm('"' + allergen.name + '" alerjeni silinsin mi?')) return;
+
+    try {
+        const response = await fetch(
+            "api/allergens.php?id=" + id,
+            { method: "DELETE" }
+        );
+
+        const result = await response.json();
+
+        if (!result.success) {
+            throw new Error(result.message || "Alerjen silinemedi.");
+        }
+
+        await loadAllergens();
+
+    } catch (error) {
+        alert("Alerjen silinemedi: " + error.message);
+    }
+}
 
     function renderProducts() {
         const list = document.getElementById("productList");
@@ -397,7 +542,18 @@ if (product.image) {
     document.getElementById("productImage").value = "";
     document.getElementById("productImageFile").value = "";
 }
-    
+    function clearAllergenSelection() {
+    document.getElementById("productAllergens").selectedIndex = -1;
+}
+function clearAlcoholSelection() {
+    document.querySelectorAll('input[name="alcoholContains"]')
+        .forEach(radio => radio.checked = false);
+}
+
+function clearPorkSelection() {
+    document.querySelectorAll('input[name="porkContains"]')
+        .forEach(radio => radio.checked = false);
+}
 async function saveProduct() {
     const id = document.getElementById("editId").value;
     const name = document.getElementById("productName").value.trim();
@@ -405,20 +561,36 @@ async function saveProduct() {
     const price = document.getElementById("productPrice").value;
     const description = document.getElementById("productDescription").value.trim();
     const image = document.getElementById("productImage").value.trim();
+const ingredients = document.getElementById("productIngredients").value.trim();
+const caloriesValue = document.getElementById("productCalories").value;
+const alcoholRadio = document.querySelector(
+    'input[name="alcoholContains"]:checked'
+);
 
+const porkRadio = document.querySelector(
+    'input[name="porkContains"]:checked'
+);
+const allergenIds = Array.from(
+    document.getElementById("productAllergens").selectedOptions
+).map(option => Number(option.value));
     if (!name || !category || price === "" || Number(price) < 0) {
         alert("Ürün adı, kategori ve geçerli fiyat girilmelidir.");
         return;
     }
 
     const data = {
-        name,
-        category,
-        price: Number(price),
-        description,
-        image: selectedProductImage || image,
-        active: true
-    };
+    name,
+    category,
+    price: Number(price),
+    description,
+    image: selectedProductImage || image,
+    ingredients,
+    calories: caloriesValue === "" ? null : Number(caloriesValue),
+    allergenIds,
+    active: true,
+    alcohol_contains: alcoholRadio ? Number(alcoholRadio.value) : null,
+pork_contains: porkRadio ? Number(porkRadio.value) : null,
+};
 
     try {
         let response;
@@ -481,6 +653,29 @@ async function saveProduct() {
         document.getElementById("productCategory").value = product.category;
         document.getElementById("productPrice").value = product.price;
         document.getElementById("productDescription").value = product.description;
+        document.getElementById("productIngredients").value =
+    product.ingredients || "";
+
+document.getElementById("productCalories").value =
+    product.calories ?? "";
+document.querySelectorAll('input[name="alcoholContains"]').forEach(radio => {
+    radio.checked = product.alcohol_contains !== null &&
+        product.alcohol_contains !== undefined &&
+        Number(radio.value) === Number(product.alcohol_contains);
+});
+
+document.querySelectorAll('input[name="porkContains"]').forEach(radio => {
+    radio.checked = product.pork_contains !== null &&
+        product.pork_contains !== undefined &&
+        Number(radio.value) === Number(product.pork_contains);
+});
+const allergenSelect = document.getElementById("productAllergens");
+
+Array.from(allergenSelect.options).forEach(option => {
+    option.selected = (product.allergenIds || []).includes(
+        Number(option.value)
+    );
+});
         selectedProductImage = product.image || "";
 
 document.getElementById("productImage").value =
@@ -502,6 +697,14 @@ document.getElementById("productImage").value =
         document.getElementById("productName").value = "";
         document.getElementById("productPrice").value = "";
         document.getElementById("productDescription").value = "";
+        document.getElementById("productIngredients").value = "";
+        document.getElementById("productCalories").value = "";
+        document.querySelectorAll(
+    'input[name="alcoholContains"], input[name="porkContains"]'
+).forEach(radio => {
+    radio.checked = false;
+});
+        document.getElementById("productAllergens").selectedIndex = -1;
         document.getElementById("productImage").value = "";
 
         document.getElementById("formTitle").textContent = "Yeni Ürün Ekle";
@@ -700,6 +903,7 @@ async function loadProductsFromDatabase() {
     if (!businessSlug) return;
 
     loadCategoriesFromDatabase();
+    loadAllergens();
     loadProductsFromDatabase();
     loadRestaurant();
 }
