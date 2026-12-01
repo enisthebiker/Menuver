@@ -156,6 +156,35 @@ try {
     $businessId = $db->insert_id;
     $stmt->close();
 
+    // Varsayılan 14 alerjeni oluştur
+    $defaultAllergens = [
+        "Gluten içeren tahıllar",
+        "Kabuklular",
+        "Yumurta",
+        "Balık",
+        "Yer fıstığı",
+        "Soya",
+        "Süt ve süt ürünleri",
+        "Sert kabuklu meyveler",
+        "Kereviz",
+        "Hardal",
+        "Susam",
+        "Kükürt dioksit ve sülfitler",
+        "Acı bakla",
+        "Yumuşakçalar"
+    ];
+
+    $stmt = $db->prepare(
+        "INSERT INTO allergens (business_id, name) VALUES (?, ?)"
+    );
+
+    foreach ($defaultAllergens as $allergen) {
+        $stmt->bind_param("is", $businessId, $allergen);
+        $stmt->execute();
+    }
+
+    $stmt->close();
+
     // Kullanıcı hesabını oluştur
     $stmt = $db->prepare(
         "INSERT INTO users (business_id, username, email, password)
